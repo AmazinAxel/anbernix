@@ -121,7 +121,10 @@ let
     "TMPFS_POSIX_ACL"
     "TMPFS_XATTR"
     "SECCOMP"
-  ] (_: "y");
+  ] (_: "y") // {
+    # For nftables, firewalls that only let replies in need this option
+    NFT_CT = "m";
+  };
 
   overlayLines = lib.mapAttrsToList (name: value: "CONFIG_${name}=${value}") configOverlay;
 
