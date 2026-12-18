@@ -64,17 +64,27 @@ nix build github:AmazinAxel/anbernix#nixosConfigurations.rg35xx-h.config.system.
 ## Modules from this flake:
 
 `anbernix.nixosModules.anbernic-h700`: shared Allwinner H700 support
+
 `anbernix.nixosModules.anbernic-rg35xx-h`: RG35XX-H support, including the H700 module and the RG35XX-H device tree name
+
 `anbernix.nixosModules.anbernic-h700-sd-image`: optional SD image post-processing support that injects H700 U-Boot SPL into generated images
+
 `anbernix.nixosModules.anbernic-h700-retroarch`: optional RetroArch setup for H700 devices, using the wrapped `retroarch-h700` package
 
 ## Packages from this flake:
 
 `anbernix.packages.aarch64-linux.linux-h700`: patched H700 kernel
+
 `anbernix.packages.aarch64-linux.rocknix-joypad`: ROCKNIX joypad kernel module
+
 `anbernix.packages.aarch64-linux.u-boot-h700`: LPDDR4 H700 U-Boot by default
+
 `anbernix.packages.aarch64-linux.u-boot-h700-lpddr3`: LPDDR3 H700 U-Boot
+
 `anbernix.packages.aarch64-linux.u-boot-h700-lpddr4`: LPDDR4 H700 U-Boot
+
 `anbernix.packages.aarch64-linux.retroarch-h700`: RetroArch built for KMS/GLES with H700 input mappings
+
 `anbernix.packages.aarch64-linux.rg35xx-h-sd-image`: default RG35XX-H SD image
+
 `anbernix.packages.aarch64-linux.default`: alias for `rg35xx-h-sd-image`
