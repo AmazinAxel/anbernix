@@ -25,9 +25,8 @@ let
   # kernel-version patch dir that ROCKNIX's linux package automatically adds.
   # Keep that order: it is what ROCKNIX actually validates.
   mainlinePatches = patchesFrom rocknixMainline;
-  # Hardcoded from ROCKNIX projects/ROCKNIX/packages/linux/package.mk: Linux
-  # 7.2 automatically adds the matching patches/7.2 dir.
-  seriesPatches = patchesFrom (rocknixKernelPatches + "/7.2");
+  # ROCKNIX's linux package adds the dir named after the kernel series.
+  seriesPatches = patchesFrom (rocknixKernelPatches + "/${series kernelVersion}");
 
   h700PatchDir = rocknixH700 + "/patches/linux";
   # Sort by basename to match ROCKNIX's patch application order.
@@ -35,7 +34,19 @@ let
     lib.sortOn builtins.baseNameOf
       (patchesFrom h700PatchDir);
 
-  orderedPatches = mainlinePatches ++ devicePatches ++ seriesPatches;
+  allPatches = mainlinePatches ++ devicePatches ++ seriesPatches;
+
+  # ROCKNIX patches that no longer fit our newer point release. Recheck this
+  # list on every bump of kernelVersion or the rocknix input.
+  supersededPatches = [
+    # panel's first row: 7.2.y has the real fix, "drm/sun4i: tcon-top: Keep
+    # mixer routes distinct" (ROCKNIX dropped its patch for the same reason)
+    "0003-Update-sun8i_tcon_top.c.patch"
+    # tools/perf only, which we don't build
+    "9999-fix-rust-build-error.patch"
+  ];
+  staleSuperseded = lib.subtractLists (map builtins.baseNameOf allPatches) supersededPatches;
+  orderedPatches = lib.filter (p: !(lib.elem (builtins.baseNameOf p) supersededPatches)) allPatches;
 
   armMissingOptions = [ "DMIID" ];
 
@@ -53,7 +64,7 @@ let
 
   # ROCKNIX's own linux package builds Linux ${rocknixLinuxVersion} for H700,
   # parsed out of the `case ${DEVICE}` block in its package.mk. We use it to
-  # catch the source pin drifting away from the ROCKNIX input.
+  # catch the source pin leaving the series the ROCKNIX input is made for.
   packageMkLines = lib.splitString "\n" (builtins.readFile (rocknixLinuxPkg + "/package.mk"));
   h700Case = lib.findFirst (x: builtins.match " *.*H700.*\\)" x.line != null) null
     (lib.imap0 (index: line: { inherit index line; }) packageMkLines);
@@ -67,9 +78,10 @@ let
     else if match == null then null
     else lib.head match;
 
-  # Pinned directly from kernel.org to match ROCKNIX's H700 PKG_VERSION.
-  kernelVersion = "7.2";
-  kernelHash = "sha256-+f7z0UwN9TgZAm9L50RZg1wqCw3L9bW72eoZ8IKUArM=";
+  # Newest stable point release of the series ROCKNIX is on, from kernel.org:
+  # its fixes don't wait for ROCKNIX to bump. 7.2.15 is the last 7.2.
+  kernelVersion = "7.2.15";
+  kernelHash = "sha256-0Pax1zJMk3zK61xMpwhL/Pcdsu2z4tOjHwrYOmgYCas=";
 
   series = v: lib.concatStringsSep "." (lib.take 2 (lib.splitString "." v));
 
@@ -227,12 +239,15 @@ lib.throwIf (rocknixLinuxVersion == null)
   (lib.throwIf (rocknixConfigFile == null)
     ("no ROCKNIX H700 kernel config found; looked for:\n"
       + lib.concatMapStringsSep "\n" (c: "  ${toString c}") configCandidates)
-    (lib.throwIf (rocknixLinuxVersion != kernelVersion)
+    (lib.throwIf (series rocknixLinuxVersion != series kernelVersion || lib.versionOlder kernelVersion rocknixLinuxVersion)
       ("ROCKNIX now builds Linux ${rocknixLinuxVersion} for H700, but pkgs/linux-h700 "
-        + "pins ${kernelVersion}. Bump kernelVersion and kernelHash, then re-check "
-        + "the patch set in ${toString rocknixKernelPatches}.")
+        + "pins ${kernelVersion}. Bump kernelVersion and kernelHash to the newest "
+        + "point release of that series, then re-check the patch set in "
+        + "${toString rocknixKernelPatches}.")
+      (lib.throwIf (staleSuperseded != [ ])
+        "supersededPatches names patches ROCKNIX no longer has: ${toString staleSuperseded}"
       (lib.throwIf (leftoverPlaceholders != [ ])
         ("ROCKNIX's kernel config has build-system placeholders that configOverlay "
           + "does not substitute:\n"
           + lib.concatMapStringsSep "\n" (l: "  ${l}") leftoverPlaceholders)
-        kernel)))
+        kernel))))
