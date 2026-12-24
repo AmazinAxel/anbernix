@@ -12,7 +12,19 @@ projects/ROCKNIX/packages/linux/patches/mainline
 projects/ROCKNIX/packages/linux-firmware/kernel-firmware/extra-firmware
 ```
 
-`nix flake update rocknix` is normally all that a ROCKNIX kernel bump needs.
+## Version
+
+The tarball is the newest stable point release of the series ROCKNIX uses for
+H700, not ROCKNIX's exact version: security fixes land there weekly and ROCKNIX
+bumps rarely. To take a newer one, set `kernelVersion` and `kernelHash`
+(nixpkgs lists both in `pkgs/os-specific/linux/kernel/kernels-org.json`). A
+patch that stops applying fails the build; if the fix is upstream now, name it
+in `supersededPatches`.
+
+A series gets no more fixes a few weeks after the next one comes out. Then run
+`nix flake update rocknix rocknix-joypad` and set the version to the series it
+moved to. That also brings ROCKNIX's driver and device tree changes: test
+display, sound, joypad, Wi-Fi and hibernation on the device.
 
 ## Config
 
@@ -26,14 +38,17 @@ top. That overlay is deliberately small:
 - the options systemd requires under NixOS (`nixos/modules/system/boot/systemd.nix`,
   `system.requiredKernelConfig`). ROCKNIX already sets all of these, so today
   the overlay is a no-op guard rather than a change.
+- `nft` expressions the NixOS firewall uses (`NFT_CT`, `NFT_FIB_*`, `NFT_LOG`)
+- `hardening`: protections ROCKNIX turns off that cost well under 1% CPU
 
 `DMIID` is the one required option we cannot set — it is x86-only. It is faked
 in `passthru.config` instead (`armMissingOptions`).
 
-Three things fail the build rather than degrading silently:
+Four things fail the build rather than degrading silently:
 
 - a config placeholder the overlay does not substitute
-- a ROCKNIX H700 kernel version bump, which needs a new source tarball hash and
-  a fresh look at the patch set
+- a ROCKNIX H700 bump to another kernel series or past our point release, which
+  needs a new source tarball hash and a fresh look at the patch set
+- a `supersededPatches` entry that no longer matches a patch
 - an overlay option that does not survive `make oldconfig`, which would
   otherwise leave NixOS asserting against options the kernel does not have
