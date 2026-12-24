@@ -38,6 +38,8 @@ top. That overlay is deliberately small:
 - the options systemd requires under NixOS (`nixos/modules/system/boot/systemd.nix`,
   `system.requiredKernelConfig`). ROCKNIX already sets all of these, so today
   the overlay is a no-op guard rather than a change.
+- `nft` expressions the NixOS firewall uses (`NFT_CT`, `NFT_FIB_*`, `NFT_LOG`)
+- `hardening`: protections ROCKNIX turns off that cost well under 1% CPU
 
 `DMIID` is the one required option we cannot set — it is x86-only. It is faked
 in `passthru.config` instead (`armMissingOptions`).

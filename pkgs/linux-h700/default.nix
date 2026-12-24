@@ -136,9 +136,38 @@ let
   ] (_: "y") // {
     # For nftables, firewalls that only let replies in need this option
     NFT_CT = "m";
-  };
+    # reverse path check and log rules of the NixOS firewall
+    NFT_FIB_IPV4 = "m";
+    NFT_FIB_IPV6 = "m";
+    NFT_FIB_INET = "m";
+    NFT_LOG = "m";
+  } // hardening;
 
-  overlayLines = lib.mapAttrsToList (name: value: "CONFIG_${name}=${value}") configOverlay;
+  # ROCKNIX leaves these off. Each costs well under 1% CPU.
+  # Left out: INIT_ON_ALLOC (1-3%, init_on_alloc=1 turns it on),
+  # ARM64_SW_TTBR0_PAN (slows every syscall on the A53) and IO_STRICT_DEVMEM
+  # (scripts that poke device registers through /dev/mem need it off).
+  hardening = lib.genAttrs [
+    "SECURITY_YAMA"
+    "SECURITY_LANDLOCK"
+    "SECURITY_DMESG_RESTRICT"
+    "HARDENED_USERCOPY"
+    "FORTIFY_SOURCE"
+    "SLAB_FREELIST_RANDOM"
+    "SLAB_FREELIST_HARDENED"
+    "SHUFFLE_PAGE_ALLOCATOR" # does nothing without page_alloc.shuffle=1
+    "LIST_HARDENED"
+    "SCHED_STACK_END_CHECK"
+    "RANDOMIZE_KSTACK_OFFSET_DEFAULT"
+    "SYN_COOKIES"
+    "DEBUG_FS_ALLOW_NONE" # debugfs=on brings it back
+  ] (_: "y") // lib.genAttrs [
+    "DEBUG_FS_ALLOW_ALL"
+    "LEGACY_TIOCSTI"
+  ] (_: "n");
+
+  overlayLines = lib.mapAttrsToList (name: value:
+    if value == "n" then "# CONFIG_${name} is not set" else "CONFIG_${name}=${value}") configOverlay;
 
   # Drop any existing definition of an overridden symbol before appending ours:
   # nixpkgs' readConfig uses listToAttrs, which keeps the *first* occurrence, so
